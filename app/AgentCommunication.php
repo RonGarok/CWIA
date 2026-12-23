@@ -12,7 +12,7 @@ final class AgentCommunication {
         $db=Database::connection();
         $q=$db->prepare('SELECT p.name,p.description,d.title,d.content,d.task_id FROM projects p JOIN project_documents d ON d.project_id=p.id WHERE p.id=? AND p.user_id=? AND d.id=?');
         $q->execute([$projectId,$userId,$documentId]);$item=$q->fetch();if(!$item)throw new InvalidArgumentException('Livrable introuvable.');
-        $q=$db->prepare("SELECT id,department_id,name,role FROM project_agents WHERE project_id=? AND department_id<>COALESCE((SELECT department_id FROM tasks WHERE id=?),'') ORDER BY id LIMIT 1");
+        $q=$db->prepare("SELECT id,department_id,name,role FROM project_agents WHERE project_id=? AND department_id<>COALESCE((SELECT department_id FROM tasks WHERE id=?),'') ORDER BY CASE WHEN department_id='quality' THEN 0 ELSE 1 END,id LIMIT 1");
         $q->execute([$projectId,$item['task_id']]);$reviewer=$q->fetch();if(!$reviewer)throw new RuntimeException('Aucun agent indépendant disponible pour la revue.');
         $q=$db->prepare('SELECT a.id,a.name,a.department_id,a.role FROM project_agents a JOIN tasks t ON t.agent_id=a.id WHERE t.id=? AND t.project_id=?');$q->execute([$item['task_id'],$projectId]);$author=$q->fetch();
         $models=OpenRouter::models(true);$reviewModel=OpenRouter::chooseModel('quality',$models);if(!$reviewModel)throw new RuntimeException('Aucun modèle de revue disponible.');
