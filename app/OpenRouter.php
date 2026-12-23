@@ -175,7 +175,7 @@ final class OpenRouter {
 
         if ($status === 429) {
             // Do not hammer the provider: try one alternate free model, then stop.
-            throw new RuntimeException('OpenRouter limite temporairement les requêtes (HTTP 429). '.($retryAfter !== null ? 'Réessaie dans environ '.$retryAfter.' seconde(s).' : 'Attends 30 à 60 secondes avant de relancer.'));
+            throw new RuntimeException('OPENROUTER_HTTP_429 retry_after='.($retryAfter !== null ? $retryAfter : 1).' : OpenRouter limite temporairement les requêtes.');
         }
 
         if ($status === 401 || $status === 403) {
@@ -211,10 +211,20 @@ final class OpenRouter {
             } catch (RuntimeException $e) {
                 $lastError = $e;
                 $message = $e->getMessage();
-                // Only try one alternate free model for model/provider availability limits.
-                if ($index >= count($candidates) - 1 || !str_contains($message, 'HTTP 429') && !str_contains($message, 'HTTP 404')) {
+                // Respect the provider cooldown before attempting one alternate free model.
+                if (str_contains($message, 'OPENROUTER_HTTP_429')) {
+                    preg_match('/retry_after=(\\d+)/', $message, $match);
+                    $wait = isset($match[1]) ? (int)$match[1] : 1;
+                    if ($wait > 5 || $index >= count($candidates) - 1) {
+                        throw new RuntimeException('OpenRouter applique une limite temporaire (HTTP 429). '.($wait > 5 ? 'Réessaie dans '.$wait.' seconde(s).' : 'Attends 30 à 60 secondes avant de relancer.'));
+                    }
+                    sleep(max(1, $wait));
+                } elseif (str_contains($message, 'HTTP 404')) {
+                    if ($index >= count($candidates) - 1) throw $e;
+                } else {
                     throw $e;
                 }
+                if ($index >= count($candidates) - 1) throw $e;
                 error_log('CWAI OpenRouter fallback from '.$candidate.' after '.$message);
             }
         }
