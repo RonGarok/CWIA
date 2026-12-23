@@ -174,8 +174,7 @@ final class OpenRouter {
         }
 
         if ($status === 429) {
-            $e = new RuntimeException('OPENROUTER_RATE_LIMIT:'.$message);
-            if ($retryAfter !== null) $e->addSuppressed; // Retry timing is handled by the caller from the message below.
+            // Do not hammer the provider: try one alternate free model, then stop.
             throw new RuntimeException('OpenRouter limite temporairement les requêtes (HTTP 429). '.($retryAfter !== null ? 'Réessaie dans environ '.$retryAfter.' seconde(s).' : 'Attends 30 à 60 secondes avant de relancer.'));
         }
 
