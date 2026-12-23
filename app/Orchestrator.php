@@ -97,6 +97,7 @@ final class Orchestrator {
     }
     public static function runNext(int $projectId,int $userId): array {
         $p=self::project($projectId,$userId);$db=Database::connection();
+        $db->prepare("UPDATE tasks SET status='pending',updated_at=CURRENT_TIMESTAMP WHERE project_id=? AND status='running' AND updated_at < datetime('now','-20 minutes')")->execute([$projectId]);
         $q=$db->prepare("SELECT * FROM tasks WHERE project_id=? AND status='pending' ORDER BY priority ASC,id ASC");
         $q->execute([$projectId]);$tasks=$q->fetchAll();$chosen=null;
         foreach($tasks as $task) {
@@ -109,7 +110,8 @@ final class Orchestrator {
             if($ready){$chosen=$task;break;}
         }
         if(!$chosen)return ['completed'=>true,'message'=>'Aucune mission immédiatement exécutable.'];
-        $db->prepare("UPDATE tasks SET status='running',updated_at=CURRENT_TIMESTAMP WHERE id=?")->execute([$chosen['id']]);
+        $claim=$db->prepare("UPDATE tasks SET status='running',updated_at=CURRENT_TIMESTAMP WHERE id=? AND status='pending'");$claim->execute([$chosen['id']]);
+        if($claim->rowCount()!==1)throw new RuntimeException('Cette mission vient d’être prise en charge par un autre agent. Actualise le tableau.');
         try {
             $system='Tu es un agent spécialiste du département '.$chosen['department_id'].' de CWAI. Réalise précisément la mission. '.
               'Réponds en français avec analyse, résultat exploitable, hypothèses et points à vérifier. Ne prétends pas avoir exécuté une action externe.';
