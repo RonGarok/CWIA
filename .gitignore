@@ -1,0 +1,6 @@
+/config/secrets.json
+/storage/*.sqlite
+/storage/*.sqlite-*
+/storage/logs/*
+/.env
+.DS_Store
