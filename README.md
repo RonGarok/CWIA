@@ -14,7 +14,16 @@ Application web de pilotage de projets par équipes d'agents IA.
 Les paramètres sont centralisés dans `config/secrets.json` (fichier privé, ignoré par Git).
 
 - `config/secrets.json.example` : modèle de configuration des clés API et de l'intégration GitHub.
-- `config/ai_models.json` : stratégie de sélection des modèles, rôles IA et limites locales.
+- `config/ai_models.json` : stratégie de sélection, modèles préférés, solutions de repli et limites locales OpenRouter.
+
+### OpenRouter et erreurs 429
+
+- CWAI ne sélectionne que les modèles gratuits (`:free`) et n'active aucun modèle payant automatiquement.
+- Le catalogue des modèles est mis en cache pendant une requête PHP afin d'éviter les appels répétés inutiles.
+- En cas de HTTP 429 ou 404 sur un modèle, CWAI tente au maximum un autre modèle gratuit, puis s'arrête pour éviter de marteler l'API.
+- Les limites locales par défaut sont de 4 appels par minute et 30 appels par 24 heures. Elles sont configurables dans `config/ai_models.json` ; elles ne remplacent pas les limites imposées par OpenRouter ou les fournisseurs des modèles.
+- La revue automatique d'un livrable utilise un seul appel IA. La réponse de l'agent auteur peut être demandée séparément depuis l'interface de revue.
+- Si OpenRouter renvoie encore 429, attendre le délai indiqué ou réessayer plus tard. Un 429 lié au quota du compte ou au fournisseur ne peut pas être supprimé par le code.
 - `config/departments.json` : départements et profils d'agents.
 
 Ne jamais publier de clé API, clé privée GitHub, jeton d'installation ou base de données.
@@ -50,7 +59,7 @@ Après connexion, l'utilisateur peut associer plusieurs dépôts à un projet. C
 - Connexion GitHub App et association de plusieurs dépôts aux projets.
 - Inspection d'arborescence et lecture de fichiers de dépôt.
 - Préparation de propositions de correctifs et création de pull requests après approbation.
-- Revue indépendante automatique après une mission, réponse de l'agent auteur et journal des échanges inter-agents.
+- Revue indépendante automatique après une mission et journal des échanges inter-agents ; réponse de l'agent auteur disponible via une revue manuelle.
 - Onglet « Prise en main du système » dans le tableau de bord.
 
 ## Limites de cette version
