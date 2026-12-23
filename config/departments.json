@@ -1,0 +1,10 @@
+{
+  "departments":[
+    {"id":"research","name":"R&D","director":"Directeur R&D","agents":["Analyste de marché","Chercheur technique","Analyste de faisabilité","Analyste concurrentiel"]},
+    {"id":"engineering","name":"Ingénierie","director":"Directeur technique","agents":["Architecte système","Développeur logiciel","Ingénieur matériel","Ingénieur mécanique","Designer UI/UX","Ingénieur qualité logicielle"]},
+    {"id":"marketing","name":"Marketing","director":"Directeur marketing","agents":["Analyste client","Stratège marketing","Analyste produit","Responsable communication"]},
+    {"id":"strategy","name":"Stratégie & gestion","director":"Directeur stratégie","agents":["Chef de projet","Analyste des risques","Planificateur","Analyste opérations"]},
+    {"id":"finance","name":"Finance","director":"Directeur financier","agents":["Analyste des coûts","Planificateur budgétaire","Analyste modèle économique"]},
+    {"id":"quality","name":"Qualité & conformité","director":"Directeur qualité","agents":["Auditeur technique","Vérificateur des faits","Analyste conformité","Coordinateur des tests"]}
+  ]
+}
