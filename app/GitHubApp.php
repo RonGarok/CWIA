@@ -6,7 +6,7 @@ final class GitHubApp {
     private static function api(string $method,string $path,?array $payload=null,?string $token=null,bool $appAuth=false): array {
         $url='https://api.github.com'.(str_starts_with($path,'/')?$path:'/'.$path);
         $headers=['Accept: application/vnd.github+json','X-GitHub-Api-Version: 2022-11-28','User-Agent: CWAI'];
-        if($token)$headers[]='Authorization: '.($appAuth?'Bearer ':'token ').$token;
+        if($token)$headers[]='Authorization: Bearer '.$token;
         $ch=curl_init($url);
         $opts=[CURLOPT_RETURNTRANSFER=>true,CURLOPT_TIMEOUT=>25,CURLOPT_CUSTOMREQUEST=>$method,CURLOPT_HTTPHEADER=>$headers];
         if($payload!==null){$opts[CURLOPT_POSTFIELDS]=json_encode($payload,JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE);$headers[]='Content-Type: application/json';$opts[CURLOPT_HTTPHEADER]=$headers;}
@@ -53,7 +53,7 @@ final class GitHubApp {
     public static function completeInstall(int $userId,int $installationId,string $state): void {
         $expected=(string)($_SESSION['github_install_state']??'');unset($_SESSION['github_install_state']);
         if($expected===''||!hash_equals($expected,$state))throw new RuntimeException('État de connexion GitHub invalide ou expiré.');
-        $t=self::installationToken($installationId);$account=self::api('GET','/installation/repositories?per_page=1',$t['token']);
+        $t=self::installationToken($installationId);$account=self::api('GET','/installation/repositories?per_page=1',null,$t['token']);
         $login=(string)($account['repositories'][0]['owner']['login']??'');
         $db=Database::connection();$q=$db->prepare('INSERT INTO github_installations(user_id,installation_id,account_login,token_encrypted,token_expires_at) VALUES(?,?,?,?,?) ON CONFLICT(user_id,installation_id) DO UPDATE SET account_login=excluded.account_login,token_encrypted=excluded.token_encrypted,token_expires_at=excluded.token_expires_at');
         $q->execute([$userId,$installationId,$login,self::encrypt($t['token']),$t['expires_at']]);
@@ -67,7 +67,7 @@ final class GitHubApp {
     }
     public static function syncRepositories(int $userId,int $installationId): array {
         $inst=self::installation($userId,$installationId);$all=[];$page=1;
-        do{$r=self::api('GET','/installation/repositories?per_page=100&page='.$page,$inst['token']);$items=$r['repositories']??[];foreach($items as $repo)$all[]=$repo;$page++;}while(count($items)===100&&$page<=10);
+        do{$r=self::api('GET','/installation/repositories?per_page=100&page='.$page,null,$inst['token']);$items=$r['repositories']??[];foreach($items as $repo)$all[]=$repo;$page++;}while(count($items)===100&&$page<=10);
         $db=Database::connection();$q=$db->prepare('INSERT INTO github_repositories(user_id,installation_id,repository_id,full_name,default_branch,is_private,html_url) VALUES(?,?,?,?,?,?,?) ON CONFLICT(user_id,repository_id) DO UPDATE SET installation_id=excluded.installation_id,full_name=excluded.full_name,default_branch=excluded.default_branch,is_private=excluded.is_private,html_url=excluded.html_url');
         foreach($all as $r)$q->execute([$userId,$installationId,(int)$r['id'],$r['full_name'],$r['default_branch'],!empty($r['private'])?1:0,$r['html_url']??'']);
         return self::repositories($userId);
@@ -93,13 +93,13 @@ final class GitHubApp {
     public static function inspect(int $userId,int $projectId,int $repositoryId): array {
         self::projectOwned($userId,$projectId);$q=Database::connection()->prepare('SELECT 1 FROM project_repositories WHERE project_id=? AND repository_id=?');$q->execute([$projectId,$repositoryId]);if(!$q->fetch())throw new InvalidArgumentException('Ce dépôt ne fait pas partie du projet.');
         [$repo,$token]=self::repoToken($userId,$repositoryId);
-        $branch=rawurlencode((string)$repo['default_branch']);$tree=self::api('GET','/repos/'.$repo['full_name'].'/git/trees/'.$branch.'?recursive=1',$token);
+        $branch=rawurlencode((string)$repo['default_branch']);$tree=self::api('GET','/repos/'.$repo['full_name'].'/git/trees/'.$branch.'?recursive=1',null,$token);
         $files=[];foreach(($tree['tree']??[]) as $item){if(($item['type']??'')==='blob')$files[]=['path'=>$item['path'],'size'=>$item['size']??0];if(count($files)>=250)break;}
         return ['repository'=>$repo['full_name'],'default_branch'=>$repo['default_branch'],'truncated'=>$tree['truncated']??false,'files'=>$files,'file_count'=>count($files)];
     }
     public static function readFile(int $userId,int $repositoryId,string $path): array {
         if($path===''||str_contains($path,'..')||str_starts_with($path,'/'))throw new InvalidArgumentException('Chemin de fichier invalide.');
-        [$repo,$token]=self::repoToken($userId,$repositoryId);$r=self::api('GET','/repos/'.$repo['full_name'].'/contents/'.implode('/',array_map('rawurlencode',explode('/',$path))).'?ref='.rawurlencode($repo['default_branch']),$token);
+        [$repo,$token]=self::repoToken($userId,$repositoryId);$r=self::api('GET','/repos/'.$repo['full_name'].'/contents/'.implode('/',array_map('rawurlencode',explode('/',$path))).'?ref='.rawurlencode($repo['default_branch']),null,$token);
         if(($r['type']??'')!=='file'||($r['encoding']??'')!=='base64')throw new RuntimeException('Ce contenu ne peut pas être lu comme fichier texte.');
         $content=base64_decode(preg_replace('/\s+/','',(string)$r['content']),true);if($content===false)throw new RuntimeException('Contenu GitHub illisible.');
         if(strlen($content)>300000)throw new RuntimeException('Fichier trop volumineux pour une analyse directe.');
@@ -109,12 +109,12 @@ final class GitHubApp {
         [$repo,$token]=self::repoToken($userId,$repositoryId);$files=$payload['files']??[];
         if(!is_array($files)||!count($files)||count($files)>20)throw new InvalidArgumentException('La demande doit contenir entre 1 et 20 fichiers.');
         $branch='cwai/'.date('Ymd-His').'-'.bin2hex(random_bytes(3));$base=$repo['default_branch'];
-        $ref=self::api('GET','/repos/'.$repo['full_name'].'/git/ref/heads/'.str_replace('%2F','/',rawurlencode($base)),$token);
+        $ref=self::api('GET','/repos/'.$repo['full_name'].'/git/ref/heads/'.str_replace('%2F','/',rawurlencode($base)),null,$token);
         self::api('POST','/repos/'.$repo['full_name'].'/git/refs',['ref'=>'refs/heads/'.$branch,'sha'=>$ref['object']['sha']],$token);
         foreach($files as $file){
             $path=(string)($file['path']??'');$content=(string)($file['content']??'');
             if($path===''||str_contains($path,'..')||str_starts_with($path,'/')||strlen($content)>500000)throw new InvalidArgumentException('Fichier de modification invalide ou trop volumineux.');
-            $existing=null;try{$existing=self::api('GET','/repos/'.$repo['full_name'].'/contents/'.implode('/',array_map('rawurlencode',explode('/',$path))).'?ref='.rawurlencode($branch),$token);}catch(Throwable $e){}
+            $existing=null;try{$existing=self::api('GET','/repos/'.$repo['full_name'].'/contents/'.implode('/',array_map('rawurlencode',explode('/',$path))).'?ref='.rawurlencode($branch),null,$token);}catch(Throwable $e){}
             $body=['message'=>'CWAI: '.$path,'content'=>base64_encode($content),'branch'=>$branch];if($existing&&isset($existing['sha']))$body['sha']=$existing['sha'];
             self::api('PUT','/repos/'.$repo['full_name'].'/contents/'.implode('/',array_map('rawurlencode',explode('/',$path))),$body,$token);
         }
