@@ -8,7 +8,7 @@ final class AgentCommunication {
             'finance'=>'finance','quality'=>'quality',default=>'executive_director'
         };
     }
-    public static function reviewLatest(int $projectId,int $userId,int $documentId): array {
+    public static function reviewLatest(int $projectId,int $userId,int $documentId,bool $replyToAuthor=true): array {
         $db=Database::connection();
         $q=$db->prepare('SELECT p.name,p.description,d.title,d.content,d.task_id FROM projects p JOIN project_documents d ON d.project_id=p.id WHERE p.id=? AND p.user_id=? AND d.id=?');
         $q->execute([$projectId,$userId,$documentId]);$item=$q->fetch();if(!$item)throw new InvalidArgumentException('Livrable introuvable.');
@@ -23,9 +23,9 @@ final class AgentCommunication {
         $r=OpenRouter::chat($reviewModel['id'],$reviewMessages,1400);$review=(string)($r['choices'][0]['message']['content']??'');
         $db->prepare('INSERT INTO agent_messages(project_id,from_agent_id,to_agent_id,message_type,content) VALUES(?,?,?,?,?)')->execute([$projectId,$author['id']??null,$reviewer['id'],'REVIEW_REQUEST','Revue demandée pour le livrable : '.$item['title']]);
         $db->prepare('INSERT INTO agent_messages(project_id,from_agent_id,to_agent_id,message_type,content) VALUES(?,?,?,?,?)')->execute([$projectId,$reviewer['id'],$author['id']??null,'REVIEW_RESULT',$review]);
-        $reply='L’agent auteur n’a pas pu être identifié ; revue enregistrée sans réponse.';
+        $reply=$author ? 'Réponse de l’agent auteur différée pour économiser les quotas OpenRouter.' : 'L’agent auteur n’a pas pu être identifié ; revue enregistrée sans réponse.';
         $replyModel=null;
-        if($author){
+        if($author && $replyToAuthor){
             $replyModel=OpenRouter::chooseModel(self::roleForDepartment((string)$author['department_id']),$models);
             if($replyModel){
                 $replyMessages=[
