@@ -101,13 +101,14 @@ final class GitHubApp {
         if($path===''||str_contains($path,'..')||str_starts_with($path,'/'))throw new InvalidArgumentException('Chemin de fichier invalide.');
         [$repo,$token]=self::repoToken($userId,$repositoryId);$r=self::api('GET','/repos/'.$repo['full_name'].'/contents/'.implode('/',array_map('rawurlencode',explode('/',$path))).'?ref='.rawurlencode($repo['default_branch']),null,$token);
         if(($r['type']??'')!=='file'||($r['encoding']??'')!=='base64')throw new RuntimeException('Ce contenu ne peut pas être lu comme fichier texte.');
-        $content=base64_decode(preg_replace('/\s+/','',(string)$r['content']),true);if($content===false)throw new RuntimeException('Contenu GitHub illisible.');
+        $content=base64_decode(preg_replace('/\s+/','',(string)$r['content']),true);if($content===false||preg_match('//u',$content)!==1)throw new RuntimeException('Ce fichier n’est pas un texte UTF-8 lisible.');
         if(strlen($content)>300000)throw new RuntimeException('Fichier trop volumineux pour une analyse directe.');
         return ['path'=>$path,'content'=>$content,'sha'=>$r['sha']??null,'size'=>strlen($content)];
     }
     public static function createPullRequest(int $userId,int $repositoryId,array $payload): array {
         [$repo,$token]=self::repoToken($userId,$repositoryId);$files=$payload['files']??[];
         if(!is_array($files)||!count($files)||count($files)>20)throw new InvalidArgumentException('La demande doit contenir entre 1 et 20 fichiers.');
+        $seen=[];foreach($files as $file){$path=(string)($file['path']??'');$content=(string)($file['content']??'');if($path===''||str_contains($path,'..')||str_starts_with($path,'/')||str_contains($path,"\\")||strlen($content)>500000||preg_match('//u',$content)!==1)throw new InvalidArgumentException('Fichier de modification invalide ou trop volumineux.');if(isset($seen[$path]))throw new InvalidArgumentException('Un même fichier apparaît plusieurs fois.');$seen[$path]=true;}
         $branch='cwai/'.date('Ymd-His').'-'.bin2hex(random_bytes(3));$base=$repo['default_branch'];
         $ref=self::api('GET','/repos/'.$repo['full_name'].'/git/ref/heads/'.str_replace('%2F','/',rawurlencode($base)),null,$token);
         self::api('POST','/repos/'.$repo['full_name'].'/git/refs',['ref'=>'refs/heads/'.$branch,'sha'=>$ref['object']['sha']],$token);
