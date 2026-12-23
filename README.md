@@ -50,13 +50,13 @@ Après connexion, l'utilisateur peut associer plusieurs dépôts à un projet. C
 - Connexion GitHub App et association de plusieurs dépôts aux projets.
 - Inspection d'arborescence et lecture de fichiers de dépôt.
 - Préparation de propositions de correctifs et création de pull requests après approbation.
-- Revue indépendante de livrables et journal des échanges inter-agents.
+- Revue indépendante automatique après une mission, réponse de l'agent auteur et journal des échanges inter-agents.
 - Onglet « Prise en main du système » dans le tableau de bord.
 
 ## Limites de cette version
 
-- Les échanges inter-agents sont actuellement déclenchés par une revue indépendante ; une conversation autonome et continue entre tous les agents reste à développer.
-- La proposition de code est limitée aux fichiers explicitement fournis par l'utilisateur (8 maximum) et à 500 Ko par fichier.
+- La communication inter-agents fonctionne actuellement sous forme de revue indépendante puis de réponse de l'agent auteur après chaque mission. Une discussion autonome et continue avec arbitrage et réaffectation dynamique reste à développer.
+- La proposition de code est limitée aux fichiers explicitement fournis par l'utilisateur (8 maximum, 120 Ko cumulés en entrée) et à 500 Ko par fichier généré.
 - La lecture de l'arborescence est limitée à 250 fichiers affichés.
 - Les pull requests sont créées après approbation, mais leur fusion et le déploiement restent manuels.
 - Les agents ne lancent pas encore automatiquement une boucle de missions en arrière-plan.
