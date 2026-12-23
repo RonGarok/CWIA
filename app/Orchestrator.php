@@ -123,11 +123,15 @@ final class Orchestrator {
             $db->prepare("UPDATE tasks SET status='done',result=?,updated_at=CURRENT_TIMESTAMP WHERE id=?")->execute([$r['answer'],$chosen['id']]);
             $db->prepare('INSERT INTO project_documents(project_id,task_id,title,content,document_type) VALUES(?,?,?,?,?)')
               ->execute([$projectId,$chosen['id'],$chosen['title'],$r['answer'],'task_report']);
+            $documentId=(int)$db->lastInsertId();
             $db->prepare('INSERT INTO agent_messages(project_id,from_agent_id,message_type,content) VALUES(?,?,?,?)')
               ->execute([$projectId,$chosen['agent_id'],'TASK_RESULT',$r['answer']]);
             $db->prepare('UPDATE projects SET updated_at=CURRENT_TIMESTAMP WHERE id=?')->execute([$projectId]);
             $db->commit();
-            return ['completed'=>false,'task_id'=>(int)$chosen['id'],'title'=>$chosen['title'],'department'=>$chosen['department_id'],'model'=>$r['model'],'result'=>$r['answer']];
+            $communication=null;
+            try {$communication=AgentCommunication::reviewLatest($projectId,$userId,$documentId);}
+            catch(Throwable $reviewError){error_log('CWAI agent review: '.$reviewError->getMessage());}
+            return ['completed'=>false,'task_id'=>(int)$chosen['id'],'title'=>$chosen['title'],'department'=>$chosen['department_id'],'model'=>$r['model'],'result'=>$r['answer'],'communication'=>$communication];
         } catch(Throwable $e) {
             if($db->inTransaction())$db->rollBack();
             $db->prepare("UPDATE tasks SET status='pending',updated_at=CURRENT_TIMESTAMP WHERE id=?")->execute([$chosen['id']]);
