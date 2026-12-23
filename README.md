@@ -8,17 +8,37 @@ Application web de pilotage de projets par équipes d'agents IA.
 - Persistance : SQLite
 - Modèles IA : OpenRouter
 - E-mails transactionnels : Brevo
+- Intégration de dépôts : GitHub App
 
 ## Configuration
-Les paramètres sont centralisés dans les fichiers JSON du dossier `config/`.
+Les paramètres sont centralisés dans `config/secrets.json` (fichier privé, ignoré par Git).
 
-- `config/secrets.json.example` : modèle de configuration des clés API et de l'expéditeur e-mail.
+- `config/secrets.json.example` : modèle de configuration des clés API et de l'intégration GitHub.
 - `config/ai_models.json` : stratégie de sélection des modèles, rôles IA et limites locales.
 - `config/departments.json` : départements et profils d'agents.
 
-Compléter les valeurs nécessaires dans la configuration privée avant d'utiliser les fonctions correspondantes. Ne jamais publier de clé API ni de base de données.
+Ne jamais publier de clé API, clé privée GitHub, jeton d'installation ou base de données.
+
+## Configurer la GitHub App
+
+Créer une GitHub App dans les paramètres développeur de GitHub, puis configurer :
+
+- **Homepage URL** : `https://cwai.ct.ws`
+- **Setup URL** : `https://cwai.ct.ws/github_callback.php`
+- **Webhook** : désactivé pour la première version.
+- **Permissions de dépôt** :
+  - Metadata : Read-only (obligatoire).
+  - Contents : Read and write (lecture des fichiers et création de branches/correctifs après approbation).
+  - Pull requests : Read and write (création des PR après approbation).
+- **Permissions de compte** : aucune.
+- **Events** : aucun événement requis au lancement.
+
+Autoriser uniquement les dépôts nécessaires lors de l'installation de l'application. Copier l'App ID, le slug et la clé privée PEM téléchargée dans la section `github` de `config/secrets.json`. La clé privée doit être conservée côté serveur. Générer également une valeur aléatoire longue pour `encryption_key`, utilisée pour chiffrer les jetons d'installation dans SQLite. Le callback GitHub doit être `github_callback.php` sur le domaine public de CWAI.
+
+Après connexion, l'utilisateur peut associer plusieurs dépôts à un projet. CWAI peut lire l'arborescence et les fichiers texte indiqués. Pour préparer une modification, l'utilisateur fournit les chemins concernés et la demande ; l'IA produit une proposition qui reste en attente. **Aucune écriture GitHub n'a lieu avant approbation explicite.** L'approbation crée une branche et une pull request ; elle ne fusionne jamais la PR.
 
 ## Fonctionnalités présentes
+
 - Comptes, sessions et vérification d'adresse e-mail.
 - Création et sauvegarde des projets.
 - Conversation persistante avec la direction générale.
@@ -27,5 +47,18 @@ Compléter les valeurs nécessaires dans la configuration privée avant d'utilis
 - Exécution contrôlée de la prochaine mission disponible.
 - Historique des résultats et validation humaine des décisions.
 - Sélection des modèles gratuits OpenRouter par rôle.
+- Connexion GitHub App et association de plusieurs dépôts aux projets.
+- Inspection d'arborescence et lecture de fichiers de dépôt.
+- Préparation de propositions de correctifs et création de pull requests après approbation.
+- Revue indépendante de livrables et journal des échanges inter-agents.
+- Onglet « Prise en main du système » dans le tableau de bord.
 
-Les tâches sont lancées depuis l'interface : aucune exécution externe ou action irréversible n'est déclenchée sans validation.
+## Limites de cette version
+
+- Les échanges inter-agents sont actuellement déclenchés par une revue indépendante ; une conversation autonome et continue entre tous les agents reste à développer.
+- La proposition de code est limitée aux fichiers explicitement fournis par l'utilisateur (8 maximum) et à 500 Ko par fichier.
+- La lecture de l'arborescence est limitée à 250 fichiers affichés.
+- Les pull requests sont créées après approbation, mais leur fusion et le déploiement restent manuels.
+- Les agents ne lancent pas encore automatiquement une boucle de missions en arrière-plan.
+- Les résultats IA doivent être vérifiés. Une revue IA ne remplace pas des tests exécutés réellement.
+
