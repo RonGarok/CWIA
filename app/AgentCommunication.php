@@ -6,18 +6,17 @@ final class AgentCommunication {
         $db=Database::connection();
         $q=$db->prepare('SELECT p.name,p.description,d.title,d.content,d.task_id FROM projects p JOIN project_documents d ON d.project_id=p.id WHERE p.id=? AND p.user_id=? AND d.id=?');
         $q->execute([$projectId,$userId,$documentId]);$item=$q->fetch();if(!$item)throw new InvalidArgumentException('Livrable introuvable.');
-        $q=$db->prepare('SELECT id,department_id,name,role FROM project_agents WHERE project_id=? AND (department_id<>COALESCE((SELECT department_id FROM tasks WHERE id=?),'''')) ORDER BY id LIMIT 1');
+        $q=$db->prepare("SELECT id,department_id,name,role FROM project_agents WHERE project_id=? AND department_id<>COALESCE((SELECT department_id FROM tasks WHERE id=?),'') ORDER BY id LIMIT 1");
         $q->execute([$projectId,$item['task_id']]);$reviewer=$q->fetch();if(!$reviewer)throw new RuntimeException('Aucun agent indépendant disponible pour la revue.');
-        $q=$db->prepare('SELECT id FROM project_agents WHERE project_id=? AND id<>? AND department_id=COALESCE((SELECT department_id FROM tasks WHERE id=?),'''') ORDER BY id LIMIT 1');
-        $q->execute([$projectId,(int)$reviewer['id'],$item['task_id']]);$author=$q->fetch();
+        $q=$db->prepare('SELECT agent_id FROM tasks WHERE id=? AND project_id=?');$q->execute([$item['task_id'],$projectId]);$authorId=(int)($q->fetchColumn()?:0);
         $messages=[
           ['role'=>'system','content'=>'Tu es '.$reviewer['name'].', agent indépendant du département '.$reviewer['department_id'].' dans CWAI. Tu reçois le livrable d’un autre département. Fais une revue critique constructive : exactitude, cohérence, éléments manquants, risques, tests et corrections recommandées. Termine par VERDICT: APPROVED ou VERDICT: CHANGES_REQUESTED. Tu ne dois pas prétendre avoir exécuté des tests.'],
           ['role'=>'user','content'=>'Projet : '.$item['name']."\nContexte : ".$item['description']."\nLivrable à examiner : ".$item['title']."\n\n".$item['content']]
         ];
         $models=OpenRouter::models(true);$model=OpenRouter::chooseModel('quality',$models);if(!$model)throw new RuntimeException('Aucun modèle de revue disponible.');
         $r=OpenRouter::chat($model['id'],$messages,1400);$answer=(string)($r['choices'][0]['message']['content']??'');
-        $db->prepare('INSERT INTO agent_messages(project_id,from_agent_id,to_agent_id,message_type,content) VALUES(?,?,?,?,?)')->execute([$projectId,$reviewer['id'],$author['id']??null,'REVIEW_RESULT',$answer]);
-        $db->prepare('INSERT INTO agent_messages(project_id,from_agent_id,to_agent_id,message_type,content) VALUES(?,?,?,?,?)')->execute([$projectId,$author['id']??null,$reviewer['id'],'REVIEW_REQUEST','Revue demandée pour le livrable : '.$item['title']]);
+        $db->prepare('INSERT INTO agent_messages(project_id,from_agent_id,to_agent_id,message_type,content) VALUES(?,?,?,?,?)')->execute([$projectId,$authorId?:null,$reviewer['id'],'REVIEW_REQUEST','Revue demandée pour le livrable : '.$item['title']]);
+        $db->prepare('INSERT INTO agent_messages(project_id,from_agent_id,to_agent_id,message_type,content) VALUES(?,?,?,?,?)')->execute([$projectId,$reviewer['id'],$authorId?:null,'REVIEW_RESULT',$answer]);
         return ['reviewer'=>$reviewer['name'],'department'=>$reviewer['department_id'],'model'=>$model['id'],'review'=>$answer];
     }
     public static function messages(int $projectId,int $userId): array {
