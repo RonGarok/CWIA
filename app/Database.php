@@ -23,6 +23,13 @@ final class Database {
         CREATE INDEX IF NOT EXISTS idx_tasks_project ON tasks(project_id,status,priority);
         CREATE INDEX IF NOT EXISTS idx_agents_project ON project_agents(project_id,department_id);
         CREATE INDEX IF NOT EXISTS idx_agent_messages_project ON agent_messages(project_id,id);");
+        $db->exec("CREATE TABLE IF NOT EXISTS github_installations(id INTEGER PRIMARY KEY AUTOINCREMENT,user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,installation_id INTEGER NOT NULL,account_login TEXT NOT NULL DEFAULT '',token_encrypted TEXT NOT NULL,token_expires_at TEXT NOT NULL,created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,UNIQUE(user_id,installation_id));
+        CREATE TABLE IF NOT EXISTS github_repositories(id INTEGER PRIMARY KEY AUTOINCREMENT,user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,installation_id INTEGER NOT NULL,repository_id INTEGER NOT NULL,full_name TEXT NOT NULL,default_branch TEXT NOT NULL,is_private INTEGER NOT NULL DEFAULT 0,html_url TEXT NOT NULL DEFAULT '',UNIQUE(user_id,repository_id));
+        CREATE TABLE IF NOT EXISTS project_repositories(id INTEGER PRIMARY KEY AUTOINCREMENT,project_id INTEGER NOT NULL REFERENCES projects(id) ON DELETE CASCADE,repository_id INTEGER NOT NULL,full_name TEXT NOT NULL,default_branch TEXT NOT NULL,created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,UNIQUE(project_id,repository_id));
+        CREATE TABLE IF NOT EXISTS approval_requests(id INTEGER PRIMARY KEY AUTOINCREMENT,project_id INTEGER NOT NULL REFERENCES projects(id) ON DELETE CASCADE,user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,request_type TEXT NOT NULL,title TEXT NOT NULL,description TEXT NOT NULL,payload_json TEXT NOT NULL,status TEXT NOT NULL DEFAULT 'pending',decision_result TEXT NULL,created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,decided_at TEXT NULL);
+        CREATE INDEX IF NOT EXISTS idx_github_repos_user ON github_repositories(user_id,full_name);
+        CREATE INDEX IF NOT EXISTS idx_project_repos_project ON project_repositories(project_id);
+        CREATE INDEX IF NOT EXISTS idx_approvals_project ON approval_requests(project_id,status,id);");
         self::$pdo=$db; return $db;
     }
 }
