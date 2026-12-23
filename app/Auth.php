@@ -11,7 +11,7 @@ final class Auth {
   $id=(int)$db->lastInsertId();self::sendCode($id,$email);return ['id'=>$id,'email'=>$email];
  }
  public static function sendCode(int $id,string $email):void{
-  $db=Database::connection();$last=$db->prepare('SELECT CAST(strftime('%s',created_at) AS INTEGER) FROM email_codes WHERE user_id=? ORDER BY id DESC LIMIT 1');$last->execute([$id]);$previous=$last->fetchColumn();if($previous&&(int)$previous>time()-60)throw new RuntimeException('Attends une minute avant de demander un nouveau code.');$db->prepare('DELETE FROM email_codes WHERE user_id=?')->execute([$id]);$code=(string)random_int(100000,999999);
+  $db=Database::connection();$last=$db->prepare("SELECT CAST(strftime('%s',created_at) AS INTEGER) FROM email_codes WHERE user_id=? ORDER BY id DESC LIMIT 1");$last->execute([$id]);$previous=$last->fetchColumn();if($previous&&(int)$previous>time()-60)throw new RuntimeException('Attends une minute avant de demander un nouveau code.');$db->prepare('DELETE FROM email_codes WHERE user_id=?')->execute([$id]);$code=(string)random_int(100000,999999);
   $db->prepare('INSERT INTO email_codes(user_id,code_hash,expires_at) VALUES(?,?,?)')->execute([$id,password_hash($code,PASSWORD_DEFAULT),time()+600]);
   $html='<div style="font-family:Arial,sans-serif;max-width:520px;margin:auto;color:#20242c"><h1>CWAI</h1><p>Ton code de vérification :</p><p style="font-size:32px;font-weight:bold;letter-spacing:8px">'.$code.'</p><p>Ce code expire dans 10 minutes.</p></div>';
   if(!BrevoMailer::send($email,'Ton code de vérification CWAI',$html))throw new RuntimeException('Compte créé, mais e-mail non envoyé. Configure Brevo et vérifie son adresse expéditeur.');
