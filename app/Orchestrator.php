@@ -129,7 +129,7 @@ final class Orchestrator {
             $db->prepare('UPDATE projects SET updated_at=CURRENT_TIMESTAMP WHERE id=?')->execute([$projectId]);
             $db->commit();
             $communication=null;
-            try {$communication=AgentCommunication::reviewLatest($projectId,$userId,$documentId);}
+            try {$communication=AgentCommunication::reviewLatest($projectId,$userId,$documentId,false);}
             catch(Throwable $reviewError){error_log('CWAI agent review: '.$reviewError->getMessage());}
             return ['completed'=>false,'task_id'=>(int)$chosen['id'],'title'=>$chosen['title'],'department'=>$chosen['department_id'],'model'=>$r['model'],'result'=>$r['answer'],'communication'=>$communication];
         } catch(Throwable $e) {
