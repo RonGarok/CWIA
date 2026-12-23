@@ -20,5 +20,33 @@ try{
   $db->prepare('INSERT INTO project_messages(project_id,role,content) VALUES(?,?,?)')->execute([$id,'user',$message]);$models=OpenRouter::models(true);$model=OpenRouter::chooseModel('executive_director',$models);if(!$model)throw new RuntimeException('Aucun modèle gratuit détecté. Vérifie la clé OpenRouter et son quota.');
   $q=$db->prepare('SELECT role,content FROM project_messages WHERE project_id=? ORDER BY id DESC LIMIT 12');$q->execute([$id]);$history=array_reverse($q->fetchAll());$messages=[['role'=>'system','content'=>'Tu es la direction générale de CWAI. Aide le fondateur à transformer son idée en projet concret. Réponds en français, structure les prochaines étapes. Ne prétends pas avoir effectué des actions externes. Toute dépense ou action irréversible exige validation humaine. Projet : '.$p['name'].'. '.$p['description']]];
   foreach($history as $r)$messages[]=['role'=>$r['role'],'content'=>$r['content']];$result=OpenRouter::chat($model['id'],$messages,1200);$answer=(string)($result['choices'][0]['message']['content']??'Aucune réponse.');$db->prepare('INSERT INTO project_messages(project_id,role,content) VALUES(?,?,?)')->execute([$id,'assistant',$answer]);$db->prepare('UPDATE projects SET updated_at=CURRENT_TIMESTAMP WHERE id=?')->execute([$id]);json_response(['ok'=>true,'answer'=>$answer,'model'=>$model['id']]);}
+
+ if($action==='github_connect'){$u=require_login();json_response(['ok'=>true,'url'=>GitHubApp::beginInstall()]);}
+ if($action==='github_repositories'){$u=require_login();json_response(['ok'=>true,'repositories'=>GitHubApp::repositories((int)$u['id'])]);}
+ if($action==='github_attach'){$u=require_login();GitHubApp::attach((int)$u['id'],(int)($in['project_id']??0),(int)($in['repository_id']??0));json_response(['ok'=>true,'repositories'=>GitHubApp::projectRepositories((int)$u['id'],(int)$in['project_id'])]);}
+ if($action==='github_project_repositories'){$u=require_login();json_response(['ok'=>true,'repositories'=>GitHubApp::projectRepositories((int)$u['id'],(int)($in['project_id']??0))]);}
+ if($action==='github_inspect'){$u=require_login();json_response(['ok'=>true,'inspection'=>GitHubApp::inspect((int)$u['id'],(int)($in['project_id']??0),(int)($in['repository_id']??0))]);}
+ if($action==='github_read_file'){$u=require_login();json_response(['ok'=>true,'file'=>GitHubApp::readFile((int)$u['id'],(int)($in['repository_id']??0),(string)($in['path']??''))]);}
+ if($action==='github_propose_changes'){
+  $u=require_login();$projectId=(int)($in['project_id']??0);$repoId=(int)($in['repository_id']??0);$request=trim((string)($in['request']??''));$paths=$in['paths']??[];
+  if($request===''||!is_array($paths)||!count($paths)||count($paths)>8)throw new InvalidArgumentException('Décris la modification et indique entre 1 et 8 chemins de fichiers.');
+  $attached=GitHubApp::projectRepositories((int)$u['id'],$projectId);$allowed=false;foreach($attached as $r)if((int)$r['repository_id']===$repoId)$allowed=true;if(!$allowed)throw new InvalidArgumentException('Associe d’abord ce dépôt au projet.');
+  $source=[];foreach(array_slice($paths,0,8) as $path){$file=GitHubApp::readFile((int)$u['id'],$repoId,(string)$path);$source[]=$file;}
+  $models=OpenRouter::models(true);$model=OpenRouter::chooseModel('engineering',$models);if(!$model)throw new RuntimeException('Aucun modèle d’ingénierie disponible.');
+  $system='Tu es un ingénieur logiciel de CWAI. Propose un correctif limité aux fichiers fournis. Ne fais aucune action GitHub. Retourne uniquement du JSON valide : {"title":"titre de PR","body":"explication","files":[{"path":"chemin exact","content":"contenu COMPLET du fichier modifié"}]}. Tu peux retourner moins de fichiers que ceux fournis, mais jamais d’autres chemins. Ne mets aucun Markdown autour du JSON. Si la demande est dangereuse, ambiguë ou impossible, retourne {"error":"explication"}.';
+  $userPrompt='Demande du fondateur : '.$request."\nDépôt : ".($attached[0]['full_name']??'')."\nFichiers sources : ".json_encode($source,JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES);
+  $response=OpenRouter::chat($model['id'],[['role'=>'system','content'=>$system],['role'=>'user','content'=>$userPrompt]],6000);
+  $raw=trim((string)($response['choices'][0]['message']['content']??''));$tick=chr(96);$raw=preg_replace('/^'.$tick.$tick.$tick.'(?:json)?\s*|\s*'.$tick.$tick.$tick.'$/i','',$raw);$proposal=json_decode($raw,true);
+  if(!is_array($proposal))throw new RuntimeException('La proposition de code est illisible. Réessaie avec une demande plus précise.');
+  if(!empty($proposal['error']))throw new RuntimeException((string)$proposal['error']);
+  $sourcePaths=array_column($source,'path');$files=$proposal['files']??[];if(!is_array($files)||!count($files)||count($files)>8)throw new RuntimeException('Aucun correctif exploitable n’a été généré.');
+  foreach($files as $file){if(!in_array((string)($file['path']??''),$sourcePaths,true)||!isset($file['content'])||!is_string($file['content'])||strlen($file['content'])>500000)throw new RuntimeException('L’IA a proposé un chemin non autorisé ou un fichier trop volumineux.');}
+  $approvalId=ApprovalManager::request($projectId,(int)$u['id'],'github_pull_request',(string)($proposal['title']??'Proposition de modification GitHub'),(string)($proposal['body']??'Correctif préparé par CWAI, en attente de validation.'),['repository_id'=>$repoId,'title'=>$proposal['title']??'Proposition CWAI','body'=>$proposal['body']??'Correctif préparé par CWAI.','files'=>$files]);
+  json_response(['ok'=>true,'approval_id'=>$approvalId,'title'=>$proposal['title']??'Proposition CWAI','files'=>array_column($files,'path'),'model'=>$model['id'],'message'=>'Proposition enregistrée. Rien n’a été modifié sur GitHub.']);
+ }
+ if($action==='approval_list'){$u=require_login();json_response(['ok'=>true,'approvals'=>ApprovalManager::list((int)($in['project_id']??0),(int)$u['id'])]);}
+ if($action==='approval_decide'){$u=require_login();$result=ApprovalManager::decide((int)($in['project_id']??0),(int)$u['id'],(int)($in['approval_id']??0),(string)($in['decision']??''));json_response(['ok'=>true,'decision'=>$result]);}
+ if($action==='agent_messages'){$u=require_login();json_response(['ok'=>true,'messages'=>AgentCommunication::messages((int)($in['project_id']??0),(int)$u['id'])]);}
+ if($action==='agent_review'){$u=require_login();json_response(['ok'=>true,'review'=>AgentCommunication::reviewLatest((int)($in['project_id']??0),(int)$u['id'],(int)($in['document_id']??0))]);}
  json_response(['ok'=>false,'error'=>'Action inconnue.'],404);
 }catch(Throwable $e){error_log('CWAI API: '.$e->getMessage());json_response(['ok'=>false,'error'=>$e->getMessage()],$e instanceof InvalidArgumentException?422:500);}
