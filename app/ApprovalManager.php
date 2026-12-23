@@ -14,13 +14,19 @@ final class ApprovalManager {
     }
     public static function decide(int $projectId,int $userId,int $approvalId,string $decision): array {
         if(!in_array($decision,['approved','rejected'],true))throw new InvalidArgumentException('Décision invalide.');
-        $db=Database::connection();$q=$db->prepare("SELECT * FROM approval_requests WHERE id=? AND project_id=? AND user_id=? AND status='pending'");$q->execute([$approvalId,$projectId,$userId]);$row=$q->fetch();if(!$row)throw new InvalidArgumentException('Demande introuvable ou déjà traitée.');
-        $result=null;
-        if($decision==='approved'){
-            $payload=json_decode($row['payload_json'],true)?:[];
-            if($row['request_type']==='github_pull_request')$result=GitHubApp::createPullRequest($userId,(int)($payload['repository_id']??0),$payload);
+        $db=Database::connection();$q=$db->prepare("UPDATE approval_requests SET status='processing' WHERE id=? AND project_id=? AND user_id=? AND status='pending'");$q->execute([$approvalId,$projectId,$userId]);
+        if(!$q->rowCount())throw new InvalidArgumentException('Demande introuvable ou déjà traitée.');
+        try {
+            $q=$db->prepare('SELECT * FROM approval_requests WHERE id=?');$q->execute([$approvalId]);$row=$q->fetch();$result=null;
+            if($decision==='approved'){
+                $payload=json_decode($row['payload_json'],true)?:[];
+                if($row['request_type']==='github_pull_request')$result=GitHubApp::createPullRequest($userId,(int)($payload['repository_id']??0),$payload);
+            }
+            $db->prepare("UPDATE approval_requests SET status=?,decision_result=?,decided_at=CURRENT_TIMESTAMP WHERE id=? AND status='processing'")->execute([$decision,$result?json_encode($result,JSON_UNESCAPED_SLASHES):null,$approvalId]);
+            return ['status'=>$decision,'result'=>$result];
+        } catch(Throwable $e) {
+            $db->prepare("UPDATE approval_requests SET status='pending' WHERE id=? AND status='processing'")->execute([$approvalId]);
+            throw $e;
         }
-        $db->prepare('UPDATE approval_requests SET status=?,decision_result=?,decided_at=CURRENT_TIMESTAMP WHERE id=? AND status=?')->execute([$decision,$result?json_encode($result,JSON_UNESCAPED_SLASHES):null,$approvalId,'pending']);
-        return ['status'=>$decision,'result'=>$result];
     }
 }
