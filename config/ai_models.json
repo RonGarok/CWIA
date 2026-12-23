@@ -1,13 +1,14 @@
 {
   "strategy":"free_first",
   "allow_paid":false,
-  "max_retries":2,
+  "quota_guard":{"requests_per_minute":18,"requests_per_24h":48},
+  "max_retries":1,
   "roles":{
-    "executive_director":{"label":"Direction générale","capabilities":["reasoning","planning","analysis"],"preferred_models":[]},
-    "research":{"label":"R&D","capabilities":["research","analysis","long_context"],"preferred_models":[]},
-    "engineering":{"label":"Ingénierie","capabilities":["coding","reasoning","technical"],"preferred_models":[]},
-    "marketing":{"label":"Marketing","capabilities":["writing","creativity","analysis"],"preferred_models":[]},
-    "finance":{"label":"Finance","capabilities":["analysis","reasoning","math"],"preferred_models":[]},
-    "quality":{"label":"Qualité","capabilities":["reasoning","analysis","fact_check"],"preferred_models":[]}
+    "executive_director":{"label":"Direction générale","capabilities":["reasoning","planning","analysis"],"preferred_models":["prime-intellect/intellect-4:free","nvidia/nemotron-3-ultra-550b-a55b:free"]},
+    "research":{"label":"R&D","capabilities":["research","analysis","long_context"],"preferred_models":["nvidia/nemotron-3.5-super-vl:free","prime-intellect/intellect-4:free"]},
+    "engineering":{"label":"Ingénierie","capabilities":["coding","reasoning","technical"],"preferred_models":["recursive/flint-v1.1:free","prime-intellect/intellect-4:free"]},
+    "marketing":{"label":"Marketing","capabilities":["writing","creativity","analysis"],"preferred_models":["nvidia/nemotron-3.5-super-vl:free","prime-intellect/intellect-4:free"]},
+    "finance":{"label":"Finance","capabilities":["analysis","reasoning","math"],"preferred_models":["prime-intellect/intellect-4:free","nvidia/nemotron-3-ultra-550b-a55b:free"]},
+    "quality":{"label":"Qualité","capabilities":["reasoning","analysis","fact_check"],"preferred_models":["nvidia/nemotron-3-ultra-550b-a55b:free","prime-intellect/intellect-4:free"]}
   }
 }
