@@ -36,8 +36,8 @@ final class OpenRouter {
   $db->prepare('INSERT INTO openrouter_requests(created_at) VALUES(?)')->execute([$now]);
  }
  public static function chat(string $model,array $messages,int $maxTokens=1200):array{
-  self::reserveFreeQuota();
-  $key=self::key();if(!$key||str_contains($key,'REPLACE_ME'))throw new RuntimeException('Clé OpenRouter non configurée.');$c=self::cfg();$headers=['Authorization: Bearer '.$key,'Content-Type: application/json'];
+  $key=self::key();if(!$key||str_contains($key,'REPLACE_ME'))throw new RuntimeException('Clé OpenRouter non configurée.');
+  self::reserveFreeQuota();$c=self::cfg();$headers=['Authorization: Bearer '.$key,'Content-Type: application/json'];
   if(!empty($c['site_url']))$headers[]='HTTP-Referer: '.$c['site_url'];if(!empty($c['app_name']))$headers[]='X-Title: '.$c['app_name'];
   $ch=curl_init('https://openrouter.ai/api/v1/chat/completions');curl_setopt_array($ch,[CURLOPT_POST=>true,CURLOPT_POSTFIELDS=>json_encode(['model'=>$model,'messages'=>$messages,'max_tokens'=>$maxTokens,'stream'=>false]),CURLOPT_HTTPHEADER=>$headers,CURLOPT_RETURNTRANSFER=>true,CURLOPT_TIMEOUT=>90]);
   $body=curl_exec($ch);$status=(int)curl_getinfo($ch,CURLINFO_HTTP_CODE);curl_close($ch);$data=json_decode((string)$body,true);
