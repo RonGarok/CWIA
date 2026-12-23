@@ -1,0 +1,13 @@
+{
+  "strategy":"free_first",
+  "allow_paid":false,
+  "max_retries":2,
+  "roles":{
+    "executive_director":{"label":"Direction générale","capabilities":["reasoning","planning","analysis"],"preferred_models":[]},
+    "research":{"label":"R&D","capabilities":["research","analysis","long_context"],"preferred_models":[]},
+    "engineering":{"label":"Ingénierie","capabilities":["coding","reasoning","technical"],"preferred_models":[]},
+    "marketing":{"label":"Marketing","capabilities":["writing","creativity","analysis"],"preferred_models":[]},
+    "finance":{"label":"Finance","capabilities":["analysis","reasoning","math"],"preferred_models":[]},
+    "quality":{"label":"Qualité","capabilities":["reasoning","analysis","fact_check"],"preferred_models":[]}
+  }
+}
