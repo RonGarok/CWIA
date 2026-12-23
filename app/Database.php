@@ -13,7 +13,8 @@ final class Database {
         CREATE TABLE IF NOT EXISTS projects(id INTEGER PRIMARY KEY AUTOINCREMENT,user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,name TEXT NOT NULL,description TEXT NOT NULL DEFAULT '',status TEXT NOT NULL DEFAULT 'discovery',created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP);
         CREATE TABLE IF NOT EXISTS project_messages(id INTEGER PRIMARY KEY AUTOINCREMENT,project_id INTEGER NOT NULL REFERENCES projects(id) ON DELETE CASCADE,role TEXT NOT NULL,content TEXT NOT NULL,created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP);
         CREATE INDEX IF NOT EXISTS idx_projects_user ON projects(user_id,updated_at);
-        CREATE INDEX IF NOT EXISTS idx_messages_project ON project_messages(project_id,id);");
+        CREATE INDEX IF NOT EXISTS idx_messages_project ON project_messages(project_id,id);
+        CREATE TABLE IF NOT EXISTS openrouter_requests(id INTEGER PRIMARY KEY AUTOINCREMENT,created_at INTEGER NOT NULL);");
         self::$pdo=$db; return $db;
     }
 }
